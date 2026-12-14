@@ -10,9 +10,6 @@ const appPreview = process.env.TODO_PREVIEW_URL;
 const vitePreview = process.env.TODO_VITE_URL;
 const remote = appPreview && vitePreview ? new URL(vitePreview) : undefined;
 
-const previewUrl = process.env.VSCODE_PROXY_URI?.replace("{{port}}", "5173");
-const previewHost = previewUrl ? new URL(previewUrl) : undefined;
-
 export default defineConfig({
   lint: {
     ignorePatterns: ["public/**", "bootstrap/ssr/**", "storage/**"],
@@ -35,23 +32,26 @@ export default defineConfig({
     tailwindcss(),
   ]),
   server: {
-    host: "localhost",
-    allowedHosts: [".preview.cube.lan"],
-    cors: {
-      origin: /^https?:\/\/(localhost(:\d+)?|[\w-]+\.preview\.cube\.lan)$/,
-    },
-    ...(previewHost && {
-      origin: previewHost.origin,
-      hmr: {
-        host: previewHost.hostname,
-        protocol: previewHost.protocol === "https:" ? "wss" : "ws",
-        clientPort: previewHost.port
-          ? Number(previewHost.port)
-          : previewHost.protocol === "https:"
-            ? 443
-            : 80,
-      },
-    }),
+    host: remote ? "127.0.0.1" : "localhost",
     watch: { ignored: ["**/storage/**"] },
+
+    ...(remote && appPreview
+      ? {
+          port: 5173,
+          strictPort: true,
+          origin: remote.origin,
+          allowedHosts: [remote.hostname],
+          cors: {
+            origin: [new URL(appPreview).origin],
+          },
+          ws: {
+            host: remote.hostname,
+            protocol: remote.protocol === "https:" ? "wss" : "ws",
+            clientPort: Number(
+              remote.port || (remote.protocol === "https:" ? 443 : 80),
+            ),
+          },
+        }
+      : {}),
   },
 });
