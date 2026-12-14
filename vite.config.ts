@@ -4,6 +4,10 @@ import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
+// Coder preview URLs proxy each port through its own host, so assets and HMR must point at the proxied Vite URL.
+const previewUrl = process.env.VSCODE_PROXY_URI?.replace('{{port}}', '5173');
+const previewHost = previewUrl ? new URL(previewUrl) : undefined;
+
 export default defineConfig({
     lint: {
         ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**'],
@@ -27,6 +31,16 @@ export default defineConfig({
     ]),
     server: {
         host: 'localhost',
+        allowedHosts: ['.preview.cube.lan'],
+        cors: { origin: /^https?:\/\/(localhost(:\d+)?|[\w-]+\.preview\.cube\.lan)$/ },
+        ...(previewHost && {
+            origin: previewHost.origin,
+            hmr: {
+                host: previewHost.hostname,
+                protocol: previewHost.protocol === 'https:' ? 'wss' : 'ws',
+                clientPort: previewHost.port ? Number(previewHost.port) : previewHost.protocol === 'https:' ? 443 : 80,
+            },
+        }),
         watch: { ignored: ['**/storage/**'] },
     },
 });
